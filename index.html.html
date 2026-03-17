@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thủ môn nhí tài ba 3D - Cập nhật Câu hỏi</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1a1a1a; }
+        #ui-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; padding: 15px; }
+        .interactive { pointer-events: auto; }
+        
+        .glass-panel { 
+            background: rgba(255, 255, 255, 0.4); 
+            backdrop-filter: blur(4px); 
+            border-radius: 1rem; 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2); 
+            border: 1px solid rgba(255,255,255,0.2); 
+        }
+        
+        .answer-btn { 
+            transition: all 0.2s; 
+            border: 1px solid rgba(255,255,255,0.3); 
+            min-height: 48px; 
+            background: rgba(255, 255, 255, 0.8);
+        }
+        .answer-btn:hover { transform: scale(1.02); background: rgba(255, 255, 255, 0.95); }
+        .correct { background-color: rgba(16, 185, 129, 0.9) !important; color: white !important; border-color: #059669 !important; }
+        .wrong { background-color: rgba(239, 68, 68, 0.9) !important; color: white !important; border-color: #dc2626 !important; }
+        
+        #game-container { margin-bottom: 2vh; width: 100%; display: flex; flex-direction: column; align-items: center; }
+        #question-panel { 
+            width: 90%; 
+            max-width: 850px; 
+            padding: 1.25rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        #question-text { font-size: 1.15rem; line-height: 1.5; }
+        .btn-text { font-size: 0.95rem; font-weight: 600; }
+        .indicator { width: 30px; height: 30px; font-size: 0.9rem; }
+
+        .main-title {
+            color: #ef4444;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            font-size: 2.2rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <div class="flex justify-between items-start">
+            <div class="glass-panel p-2 px-4 flex flex-col items-center">
+                <h1 class="main-title uppercase">THỦ MÔN TÀI BA</h1>
+                <div class="flex items-center gap-2 mt-1">
+                    <span class="text-[10px] font-bold text-gray-700 uppercase">Điểm số:</span>
+                    <span id="score-badge" class="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full font-black">0</span>
+                </div>
+            </div>
+            <div class="glass-panel p-2 px-4 text-center">
+                <p class="text-[8px] font-bold text-gray-500 uppercase">Câu hỏi</p>
+                <p id="progress-display" class="text-xl font-black text-blue-700">1/20</p>
+            </div>
+        </div>
+
+        <div id="game-container">
+            <div id="question-panel" class="glass-panel interactive">
+                <div id="feedback" class="text-center font-bold text-sm mb-1 h-5 transition-all duration-300"></div>
+                <h2 id="question-text" class="font-bold text-gray-900 text-center mb-4">Đang tải câu hỏi...</h2>
+                <div id="answer-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+            </div>
+            
+            <div id="final-panel" class="glass-panel p-8 hidden text-center interactive">
+                <h2 class="text-3xl font-black text-red-600 mb-2">🎉 HOÀN THÀNH!</h2>
+                <p id="final-score" class="text-lg text-gray-700 mb-6 font-bold"></p>
+                <button onclick="location.reload()" class="bg-red-600 text-white px-10 py-4 rounded-full font-bold hover:bg-red-700 transition-all shadow-lg uppercase tracking-widest">CHƠI LẠI</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            // Cập nhật từ file TH3.docx
+            {q:"Đâu là biểu tượng của thư mục?", a:["Tệp Word","Ổ đĩa","Đĩa CD","Hình kẹp giấy màu vàng"], c:3},
+            {q:"Các thư mục và tệp được lưu trữ ở đâu?", a:["Sách vở","Ký hiệu máy tính","Ổ đĩa","Các thư mục"], c:2},
+            {q:"Cây đậu có mấy rễ?", a:["Một rễ","Một rễ to và nhiều rễ nhỏ","Nhiều rễ nhỏ","Nhiều rễ to"], c:1},
+            {q:"Ổ đĩa được gọi là thư mục gì?", a:["Thư mục mẹ","Thư mục gốc","Thư mục con","Thư mục bố"], c:1},
+            {q:"Để đổi tên thư mục, sau khi nháy chuột phải vào thư mục cần đổi tên, em chọn lệnh:", a:["Delete","Rename","Open","Copy"], c:1},
+            {q:"Để kích hoạt phần mềm trình chiếu, em nháy đúp chuột vào biểu tượng nào?", a:["Excel","Word","PowerPoint","Computer"], c:2},
+            {q:"Trong tình huống: \"Nếu ngày mai có tiết GDTC thì em mặc đồ thể thao\", việc nào thực hiện khi điều kiện xảy ra?", a:["Ngày mai có tiết GDTC","Em mặc trang phục thể thao","Trời mưa","Em đi giày"], c:1},
+            {q:"Chọn phát biểu SAI về việc thực hiện nhiệm vụ:", a:["Không nên chia nhiệm vụ nhỏ vì lãng phí thời gian","Nên chia nhiệm vụ thành việc nhỏ hơn","Chia nhỏ giúp dễ thực hiện","Cần xác định cái đã có và cần làm"], c:0},
+            {q:"Thông tin trong máy tính được lưu trữ thành:", a:["Thư mục","Tệp","Các thư mục và tệp","Ổ đĩa"], c:2},
+            {q:"Thao tác nào giúp em thêm ảnh vào bài trình chiếu?", a:["Insert -> Pictures","Home -> Pictures","View -> Pictures","Review -> Pictures"], c:0},
+            
+            // ĐÃ THAY ĐỔI CÂU 11 (Cũ: Sắp xếp các bước)
+            {q:"Trình duyệt Web phổ biến giúp em truy cập Internet là gì?", a:["Google Chrome","Microsoft Word","PowerPoint","Paint"], c:0},
+            
+            {q:"Để xóa thư mục, sau khi nháy chuột phải, em chọn lệnh nào?", a:["Delete","Rename","Open","Copy"], c:0},
+            
+            // ĐÃ THAY ĐỔI CÂU 13 (Cũ: Sắp xếp bước chèn ảnh)
+            {q:"Thao tác nào giúp em mở một thư mục có sẵn trên máy tính?", a:["Nháy chuột trái 1 lần","Nháy đúp chuột (2 lần)","Nháy chuột phải","Nhấn phím Alt"], c:1},
+            
+            {q:"Nam muốn giới thiệu về con vật yêu thích, máy tính giúp ích nhất ở việc nào?", a:["Chọn con vật","Lên kế hoạch","Lên ý tưởng","Tạo bài trình chiếu"], c:3},
+
+            // Các câu bổ sung quan trọng
+            {q:"Phần mềm trình chiếu phổ biến nhất hiện nay là gì?", a:["Word","Excel","PowerPoint","Chrome"], c:2},
+            {q:"Trong trình chiếu, mỗi trang được gọi là gì?", a:["Trang soạn thảo","Slide (Trang chiếu)","Trang tính","File"], c:1},
+            {q:"Phím tắt để bắt đầu trình chiếu từ trang đầu là gì?", a:["F1","F2","F5","F12"], c:2},
+            {q:"Thiết bị nào sau đây là thiết bị nhập dữ liệu?", a:["Màn hình","Bàn phím","Máy in","Loa"], c:1},
+            {q:"Để kết thúc trình chiếu, em nhấn phím nào?", a:["Enter","Esc","Shift","Tab"], c:1},
+            {q:"Để xóa ký tự đứng TRƯỚC con trỏ, em dùng phím nào?", a:["Delete","Enter","Backspace","Ctrl"], c:2}
+        ];
+
+        let currentQ = 0;
+        let score = 0;
+        let isAnswering = false;
+
+        let scene, camera, renderer, ball, keeper, striker;
+        const SCALE_FACTOR = 1.8; 
+
+        function createGiantHumanoid(options) {
+            const { shirtColor, skinColor = 0xffdbac, isKeeper = false } = options;
+            const group = new THREE.Group();
+            const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor });
+            const skinMat = new THREE.MeshStandardMaterial({ color: skinColor });
+            const shortMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+
+            const chest = new THREE.Mesh(new THREE.BoxGeometry(0.7 * SCALE_FACTOR, 0.45 * SCALE_FACTOR, 0.4 * SCALE_FACTOR), shirtMat);
+            chest.position.y = 1.45 * SCALE_FACTOR;
+            chest.castShadow = true;
+            group.add(chest);
+
+            const belly = new THREE.Mesh(new THREE.BoxGeometry(0.55 * SCALE_FACTOR, 0.35 * SCALE_FACTOR, 0.35 * SCALE_FACTOR), shirtMat);
+            belly.position.y = 1.05 * SCALE_FACTOR;
+            group.add(belly);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.4 * SCALE_FACTOR, 0.4 * SCALE_FACTOR, 0.4 * SCALE_FACTOR), skinMat);
+            head.position.y = 1.9 * SCALE_FACTOR;
+            head.castShadow = true;
+            group.add(head);
+
+            const armGeo = new THREE.BoxGeometry(0.22 * SCALE_FACTOR, 0.8 * SCALE_FACTOR, 0.22 * SCALE_FACTOR);
+            const lArm = new THREE.Mesh(armGeo, skinMat);
+            lArm.position.set(-0.45 * SCALE_FACTOR, 1.35 * SCALE_FACTOR, 0);
+            group.add(lArm);
+            const rArm = new THREE.Mesh(armGeo, skinMat);
+            rArm.position.set(0.45 * SCALE_FACTOR, 1.35 * SCALE_FACTOR, 0);
+            group.add(rArm);
+
+            if (isKeeper) {
+                const gloveMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+                const gloveGeo = new THREE.BoxGeometry(0.28 * SCALE_FACTOR, 0.28 * SCALE_FACTOR, 0.28 * SCALE_FACTOR);
+                const lGlove = new THREE.Mesh(gloveGeo, gloveMat);
+                lGlove.position.set(-0.45 * SCALE_FACTOR, 0.95 * SCALE_FACTOR, 0);
+                group.add(lGlove);
+                const rGlove = new THREE.Mesh(gloveGeo, gloveMat);
+                rGlove.position.set(0.45 * SCALE_FACTOR, 0.95 * SCALE_FACTOR, 0);
+                group.add(rGlove);
+            }
+
+            const legGeo = new THREE.BoxGeometry(0.28 * SCALE_FACTOR, 1.2 * SCALE_FACTOR, 0.28 * SCALE_FACTOR);
+            const lLeg = new THREE.Mesh(legGeo, shortMat);
+            lLeg.position.set(-0.22 * SCALE_FACTOR, 0.4 * SCALE_FACTOR, 0);
+            group.add(lLeg);
+            const rLeg = new THREE.Mesh(legGeo, shortMat);
+            rLeg.position.set(0.22 * SCALE_FACTOR, 0.4 * SCALE_FACTOR, 0);
+            group.add(rLeg);
+
+            return group;
+        }
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 30, 160);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(10, 8, 22);
+            camera.lookAt(0, 3, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
+
+            const ambient = new THREE.AmbientLight(0xffffff, 0.9);
+            scene.add(ambient);
+            const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+            sun.position.set(30, 50, 30);
+            sun.castShadow = true;
+            scene.add(sun);
+
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.MeshStandardMaterial({ color: 0x3d7a37 }));
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            createGoal();
+
+            ball = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 32), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+            ball.position.set(0, 0.4, 10);
+            ball.castShadow = true;
+            scene.add(ball);
+
+            keeper = createGiantHumanoid({ shirtColor: 0xee1111, isKeeper: true });
+            keeper.position.set(0, 0.2, 0.5);
+            scene.add(keeper);
+
+            striker = createGiantHumanoid({ shirtColor: 0x0055ff });
+            striker.position.set(2.5, 0.2, 12);
+            striker.rotation.y = Math.PI + 0.5;
+            scene.add(striker);
+
+            animate();
+        }
+
+        function createGoal() {
+            const goalGroup = new THREE.Group();
+            const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            
+            const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 6), postMat);
+            lPost.position.set(-5.5, 3, 0);
+            goalGroup.add(lPost);
+            
+            const rPost = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 6), postMat);
+            rPost.position.set(5.5, 3, 0);
+            goalGroup.add(rPost);
+            
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 11.3), postMat);
+            bar.rotation.z = Math.PI / 2;
+            bar.position.set(0, 6, 0);
+            goalGroup.add(bar);
+
+            const netMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.3 });
+            const backNet = new THREE.Mesh(new THREE.PlaneGeometry(11, 6, 20, 12), netMat);
+            backNet.position.set(0, 3, -2);
+            goalGroup.add(backNet);
+            scene.add(goalGroup);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            renderer.render(scene, camera);
+        }
+
+        function loadQuestion() {
+            if (currentQ >= questions.length) {
+                showFinal();
+                return;
+            }
+
+            isAnswering = false;
+            const q = questions[currentQ];
+            document.getElementById('question-text').innerText = q.q;
+            document.getElementById('feedback').innerText = "";
+            document.getElementById('progress-display').innerText = `${currentQ + 1}/${questions.length}`;
+            
+            const grid = document.getElementById('answer-grid');
+            grid.innerHTML = "";
+
+            q.a.forEach((ans, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "answer-btn p-2 px-4 rounded-xl font-semibold text-gray-800 shadow-sm interactive text-left flex items-center gap-3 border-b-2 border-gray-300";
+                btn.innerHTML = `
+                    <span class="indicator bg-red-600 text-white rounded-full flex items-center justify-center shrink-0 shadow-sm font-bold">
+                        ${String.fromCharCode(65+idx)}
+                    </span> 
+                    <span class="btn-text">${ans}</span>
+                `;
+                btn.onclick = () => checkAnswer(idx, btn);
+                grid.appendChild(btn);
+            });
+
+            new TWEEN.Tween(ball.position).to({ x: 0, y: 0.4, z: 10 }, 500).start();
+            new TWEEN.Tween(keeper.position).to({ x: 0, y: 0.2, z: 0.5 }, 500).start();
+            new TWEEN.Tween(keeper.rotation).to({ z: 0 }, 500).start();
+        }
+
+        function checkAnswer(idx, btn) {
+            if (isAnswering) return;
+            isAnswering = true;
+            const q = questions[currentQ];
+            const isCorrect = idx === q.c;
+            const feedback = document.getElementById('feedback');
+
+            if (isCorrect) {
+                score++;
+                document.getElementById('score-badge').innerText = score;
+                btn.classList.add('correct');
+                feedback.innerText = "⚽ CHÍNH XÁC! CÚ SÚT HIỂM HÓC!";
+                feedback.style.color = "#047857";
+                shootBall(true);
+            } else {
+                btn.classList.add('wrong');
+                feedback.innerText = "❌ SAI RỒI! THỦ MÔN ĐÃ CẢN PHÁ!";
+                feedback.style.color = "#b91c1c";
+                shootBall(false);
+                const buttons = document.querySelectorAll('.answer-btn');
+                buttons[q.c].classList.add('correct');
+            }
+
+            setTimeout(() => {
+                currentQ++;
+                loadQuestion();
+            }, 3000);
+        }
+
+        function shootBall(isGoal) {
+            const targetX = (Math.random() - 0.5) * 8.5; 
+            const targetY = 0.5 + Math.random() * 4.5;
+            const targetZ = isGoal ? -1.5 : -0.5;
+
+            new TWEEN.Tween(ball.position).to({ x: targetX, y: targetY, z: targetZ }, 600).easing(TWEEN.Easing.Quadratic.Out).start();
+            
+            if (!isGoal) {
+                new TWEEN.Tween(keeper.position).to({ x: targetX * 0.9, y: targetY * 0.75 }, 400).easing(TWEEN.Easing.Back.Out).start();
+                new TWEEN.Tween(keeper.rotation).to({ z: targetX > 0 ? -Math.PI/4 : Math.PI/4 }, 400).start();
+            } else {
+                new TWEEN.Tween(keeper.position).to({ x: targetX > 0 ? -4 : 4, y: 0.2 }, 400).start();
+            }
+        }
+
+        function showFinal() {
+            document.getElementById('question-panel').classList.add('hidden');
+            document.getElementById('final-panel').classList.remove('hidden');
+            document.getElementById('final-score').innerText = `Kết quả: Bạn đã sút tung lưới ${score}/${questions.length} lần!`;
+        }
+
+        window.onload = () => {
+            init3D();
+            loadQuestion();
+        };
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
